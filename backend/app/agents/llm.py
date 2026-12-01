@@ -327,12 +327,27 @@ def analyze_monitoring_results(
             "model": model,
             "structured_output": analysis.model_dump(),
         }
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, ValidationError) as exc:
-        logger.warning("Structured LLM monitoring analysis failed: %s", exc)
-        return {
-            "status": "error",
-            "provider": configuration["provider"],
-            "model": model,
-            "message": "LLM analysis could not be completed. Deterministic monitoring results are still available.",
-            "structured_output": None,
-        }
+    except httpx.HTTPStatusError as exc:
+        message = f"LLM provider returned HTTP {exc.response.status_code}."
+        logger.warning("Structured LLM monitoring analysis failed: %s", message)
+    except httpx.TimeoutException:
+        message = "LLM provider request timed out."
+        logger.warning("Structured LLM monitoring analysis failed: %s", message)
+    except httpx.RequestError as exc:
+        message = f"Could not connect to the LLM provider ({type(exc).__name__})."
+        logger.warning("Structured LLM monitoring analysis failed: %s", message)
+    except ValidationError:
+        message = "LLM provider response did not match the required analysis schema."
+        logger.warning("Structured LLM monitoring analysis failed: %s", message)
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        message = f"LLM provider response could not be validated ({type(exc).__name__})."
+        logger.warning("Structured LLM monitoring analysis failed: %s", message)
+    else:
+        message = "LLM analysis could not be completed."
+    return {
+        "status": "error",
+        "provider": configuration["provider"],
+        "model": model,
+        "message": f"{message} Deterministic monitoring results are still available.",
+        "structured_output": None,
+    }

@@ -169,6 +169,30 @@ def test_llm_provider_failure_is_reported_without_hiding_deterministic_results(m
     assert "deterministic monitoring results are still available" in result["message"].lower()
 
 
+def test_llm_provider_http_error_is_reported_without_exposing_response_body(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "test-secret")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+
+    def fake_post(url, **_kwargs):
+        return httpx.Response(
+            400,
+            json={"error": {"message": "private provider detail"}},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    result = _run_analysis(
+        [{"name": "accuracy", "value": 0.9, "previous_value": 0.89}],
+        [],
+        "Healthy",
+        "No significant drift.",
+    )
+    assert result["status"] == "error"
+    assert "HTTP 400" in result["message"]
+    assert "private provider detail" not in result["message"]
+    assert "deterministic monitoring results are still available" in result["message"].lower()
+
+
 @pytest.mark.parametrize(
     ("problem_type", "algorithm", "metric", "value", "previous_value", "candidate_name"),
     [

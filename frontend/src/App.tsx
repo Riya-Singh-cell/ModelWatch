@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import {
-  BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip,
+  BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
 } from 'recharts'
 import './App.css'
@@ -125,7 +125,7 @@ function LLMAnalysisCard({
   problemType: string
 }) {
   if (!analysis || analysis.status !== 'complete' || !analysis.structured_output) {
-    const message = analysis?.message ?? 'No LLM analysis was saved for this run.'
+    const message = analysis?.message ?? 'No LLM analysis was saved for this run. Run monitoring to request a fresh analysis.'
     return (
       <section className="panel llm-panel">
         <div className="llm-heading"><div><span className="llm-kicker">AI-POWERED EXPLANATION</span><h2>Structured LLM analysis</h2></div>
@@ -134,7 +134,7 @@ function LLMAnalysisCard({
           </span>
         </div>
         <p>{message}</p>
-        <p className="switch-hint">Configure <code>LLM_API_KEY</code> and <code>LLM_MODEL</code> in the backend environment, then restart the backend. Metric, drift, health, and alert decisions continue to run deterministically.</p>
+        <p className="switch-hint">A new structured analysis is requested each time monitoring runs. Metric, drift, and health results remain available if the LLM is unavailable.</p>
       </section>
     )
   }
@@ -237,13 +237,11 @@ function DatasetPreview({ title, data }: { title: string; data: DatasetInfo | nu
 }
 
 function App() {
-  const [page, setPage] = useState('Overview')
-  const [dark, setDark] = useState(true)
-  const [dashboard, setDashboard] = useState<Record<string, any>>({})
+  const [page, setPage] = useState('Dashboard')
+  const [dark, setDark] = useState(false)
   const [models, setModels] = useState<Model[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
-  const [alerts, setAlerts] = useState<Record<string, any>[]>([])
   const [llmStatus, setLlmStatus] = useState<{ configured: boolean; provider: string; model: string | null; message?: string } | null>(null)
   const [datasets, setDatasets] = useState<Record<DatasetType, DatasetInfo | null>>({
     reference: null,
@@ -268,18 +266,12 @@ function App() {
   const latest = runs[0]
   const selectedRecommendations = recommendationsFor(latest)
   const driftFeatures = latest?.drift?.features ?? []
-  const trend = runs.slice().reverse().map((run, index) => ({
-    name: `Run ${index + 1}`,
-    drift: run.drift?.drifted_features ?? 0,
-  }))
 
   const refresh = async () => {
-    const [dash, modelList, alertList, llm] = await Promise.all([
-      api.get('/dashboard'), api.get('/models'), api.get('/alerts'), api.get('/llm/status'),
+    const [modelList, llm] = await Promise.all([
+      api.get('/models'), api.get('/llm/status'),
     ])
-    setDashboard(dash.data)
     setModels(modelList.data)
-    setAlerts(alertList.data)
     setLlmStatus(llm.data)
   }
 
@@ -409,11 +401,8 @@ function App() {
         independent_features: independentFeatures,
         target_feature: targetFeature,
       })
-      const [runResponse, alertResponse] = await Promise.all([
-        api.get(`/models/${selected}/runs`), api.get('/alerts'),
-      ])
+      const runResponse = await api.get(`/models/${selected}/runs`)
       setRuns(runResponse.data)
-      setAlerts(alertResponse.data)
       await refresh()
       setPage('Monitoring')
       setSuccessMessage('Monitoring completed successfully.')
@@ -424,20 +413,11 @@ function App() {
     }
   }
 
-  const cards = [
-    ['Total models', dashboard.total_models ?? 0],
-    ['Healthy', dashboard.healthy_models ?? 0],
-    ['Warning', dashboard.warning_models ?? 0],
-    ['Critical', dashboard.critical_models ?? 0],
-    ['Not monitored', dashboard.unmonitored_models ?? 0],
-    ['Insufficient data', dashboard.insufficient_data_models ?? 0],
-  ]
-
   return (
     <div className={dark ? 'app dark' : 'app'}>
       <aside>
         <div className="brand"><span>MW</span> ModelWatch</div>
-        {['Overview', 'Models', 'Monitoring', 'Data Drift', 'Alerts'].map(item =>
+        {['Dashboard', 'Models', 'Monitoring', 'Data Drift'].map(item =>
           <button key={item} className={page === item ? 'nav active' : 'nav'} onClick={() => setPage(item)}>
             {item}
           </button>)}
@@ -450,27 +430,36 @@ function App() {
         {errorMessage && <div className="notice error" role="alert">{errorMessage}<button onClick={() => setErrorMessage('')}>×</button></div>}
         {successMessage && <div className="notice success" role="status">{successMessage}<button onClick={() => setSuccessMessage('')}>×</button></div>}
 
-        {page === 'Overview' && <>
-          <div className={`overall-banner ${String(dashboard.overall_status ?? 'not-monitored').toLowerCase().replaceAll(' ', '-')}`}>
-            <span>Overall model health</span>
-            <strong>{dashboard.overall_status ?? 'Loading'}</strong>
-            {dashboard.unmonitored_models > 0 &&
-              <small>{dashboard.unmonitored_models} model(s) need a monitoring run before health can be assessed.</small>}
-          </div>
-          <section className="cards">{cards.map(([label, value]) =>
-            <div className="card" key={label as string}><span>{label}</span><strong>{value}</strong></div>)}</section>
-          <section className="grid-two">
-            <div className="panel"><h2>Drift trend</h2>
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={trend}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip /><Line dataKey="drift" stroke="#4f46e5" strokeWidth={3} /></LineChart>
-              </ResponsiveContainer>
+        {page === 'Dashboard' && <>
+          <section className="dashboard-hero">
+            <div className="dashboard-hero-copy">
+              <span className="eyebrow">MODEL MONITORING PLATFORM</span>
+              <h2>Monitor and Maintain<br />Your ML Models</h2>
+              <p>A simple platform to track model performance, detect data drift, and manage models in production.</p>
+              <div className="dashboard-actions">
+                <button onClick={() => setPage('Models')}>Get Started</button>
+                <button className="outline-button" onClick={() => setPage('Monitoring')}>View Monitoring</button>
+              </div>
             </div>
-            <div className="panel"><h2>Recent activity</h2>
-              {(dashboard.recent_activity ?? []).map((item: any) => <div className="activity" key={item.run_id}>
-                <span className={`status ${item.status.toLowerCase()}`}>{item.status}</span>
-                <div><strong>{item.model_name}</strong><small>{new Date(item.created_at).toLocaleString()}</small></div>
-              </div>)}
-              {!(dashboard.recent_activity?.length) && <p className="empty">No monitoring runs yet.</p>}
+            <div className="dashboard-preview" aria-label="ModelWatch monitoring preview">
+              <strong>ModelWatch</strong>
+              <div className="preview-heading">Dashboard overview</div>
+              <div className="preview-stats">
+                <span><b>0.92</b>Accuracy</span>
+                <span><b>0.90</b>F1 Score</span>
+                <span><b>0.11</b>PSI</span>
+                <span><b>0.07</b>KS Test</span>
+              </div>
+              <div className="preview-chart"><i /><i /><i /><i /><i /></div>
+            </div>
+          </section>
+          <section className="dashboard-features">
+            <h2>What ModelWatch Offers</h2>
+            <div className="feature-grid">
+              <article><span className="feature-icon">▥</span><div><h3>Model Monitoring</h3><p>Track key metrics like accuracy, precision, recall, and F1-score.</p></div></article>
+              <article><span className="feature-icon">▱</span><div><h3>Drift Detection</h3><p>Identify data and concept drift using PSI and KS tests.</p></div></article>
+              <article><span className="feature-icon">♧</span><div><h3>Experiment Tracking</h3><p>Log and compare model experiments and versions.</p></div></article>
+              <article><span className="feature-icon">▤</span><div><h3>Reports</h3><p>Generate reports and visualize model performance over time.</p></div></article>
             </div>
           </section>
         </>}
@@ -596,7 +585,7 @@ function App() {
                 <option value={model.id} key={model.id}>{model.name} — {model.status} (#{model.id})</option>)}
             </select></div>
             {llmStatus && <span className={`status ${llmStatus.configured ? 'healthy' : 'not-monitored'}`}>
-              {llmStatus.configured ? `LLM connected · ${llmStatus.model}` : 'LLM not configured'}
+              {llmStatus.configured ? `LLM configured · ${llmStatus.model}` : 'LLM not configured'}
             </span>}
             <button onClick={monitor} disabled={!selected || busy}>{busy ? 'Monitoring…' : 'Run monitoring'}</button>
           </section>
@@ -627,6 +616,7 @@ function App() {
               </div>}
               <p className="switch-hint">Switching models changes the selected workspace. A different model needs its own compatible feature mapping and monitoring results before health can be compared.</p>
             </section>
+            <h2 className="results-section-title">Performance metrics</h2>
             <section className="cards">
               {latest.metrics.map(metric => <div className="card" key={metric.name}>
                 <span>{metric.name.replaceAll('_', ' ').toUpperCase()}</span><strong>{metric.value == null ? 'Unavailable' : metric.value.toFixed(3)}</strong>
@@ -634,6 +624,19 @@ function App() {
                 {(metric.name === 'rmse' || metric.name === 'mae') && <small>Lower is better</small>}
                 {metric.name === 'r2' && <small>Higher is better; 1.0 is a perfect fit</small>}
               </div>)}
+            </section>
+            <section className="panel">
+              <h2>Feature drift metrics</h2>
+              {latest.drift?.features.length ? <div className="table-scroll"><table>
+                <thead><tr><th>Feature</th><th>KS statistic</th><th>KS p-value</th><th>PSI</th><th>Drift status</th></tr></thead>
+                <tbody>{latest.drift.features.map(feature => <tr key={feature.feature}>
+                  <td><strong>{feature.feature}</strong></td>
+                  <td>{feature.ks_statistic?.toFixed(4) ?? '—'}</td>
+                  <td>{feature.ks_p_value?.toFixed(4) ?? '—'}</td>
+                  <td>{feature.psi?.toFixed(4) ?? '—'}</td>
+                  <td><span className={`status ${feature.severity.toLowerCase()}`}>{feature.severity}</span></td>
+                </tr>)}</tbody>
+              </table></div> : <p className="empty">No feature drift metrics are available for this run.</p>}
             </section>
             <section className="panel"><h2>Metric trend</h2>
               <ResponsiveContainer width="100%" height={280}>
@@ -669,17 +672,6 @@ function App() {
           </section> : <p className="empty panel">Run monitoring to calculate drift results.</p>}
         </>}
 
-        {page === 'Alerts' && <>
-          <section className="panel"><h2>Alert history</h2>
-            {alerts.map(alert => <div className="alert" key={alert.id}>
-              <span className={`status ${alert.severity.toLowerCase()}`}>{alert.severity}</span>
-              <div><strong>{alert.title}</strong><p>{alert.message}</p><small>{new Date(alert.created_at).toLocaleString()}</small></div>
-              {!alert.acknowledged && <button onClick={() => api.post(`/alerts/${alert.id}/acknowledge`).then(refresh)
-                .catch(error => setErrorMessage(messageFromError(error)))}>Acknowledge</button>}
-            </div>)}
-            {!alerts.length && <p className="empty">No alerts recorded.</p>}
-          </section>
-        </>}
       </main>
     </div>
   )
