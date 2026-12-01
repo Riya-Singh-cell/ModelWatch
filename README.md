@@ -7,6 +7,8 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 
+**Live demo:** [model-watch-gamma.vercel.app](https://model-watch-gamma.vercel.app/)
+
 **ModelWatch is an AI-powered ML model monitoring and analysis platform that combines deterministic statistical monitoring with an evidence-based AI analysis agent.**
 
 It helps teams monitor deployed or uploaded machine learning models by evaluating real predictions, calculating supervised performance metrics, detecting feature distribution drift, determining model health, and presenting actionable monitoring insights. An integrated **AI Agent – Intelligent Model Health Analyst** interprets the monitoring evidence and can produce contextual, structured recommendations for human review.
