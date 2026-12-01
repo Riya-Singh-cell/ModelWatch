@@ -267,6 +267,24 @@ Dashboard: `http://localhost:5173`
 
 ---
 
+## Deploy the frontend to Vercel
+
+The frontend can be deployed as a standalone Vercel project. The FastAPI backend must be hosted separately because the app's model uploads, database, and LLM integration run on the backend.
+
+1. Import this GitHub repository in Vercel and choose **Import single project** for `frontend` (or set the project's Root Directory to `frontend`). Do not import the multi-service project.
+2. Use the Vite defaults, or set:
+   - Framework preset: **Vite**
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - Install command: `npm install`
+3. Add the Vercel project environment variable `VITE_API_BASE_URL` with the full API prefix of your separately hosted backend, for example `https://your-backend.example.com/api`.
+4. On the backend host, set `CORS_ORIGINS` to a comma-separated list containing `http://localhost:5173` and the exact Vercel frontend origin, such as `https://your-project.vercel.app`. Include your custom frontend domain too if you use one.
+5. Redeploy the frontend after setting its environment variable. Redeploy/restart the backend after changing `CORS_ORIGINS`.
+
+`VITE_API_BASE_URL` is included in the public frontend build and must contain only the backend URL, never API keys. Keep `LLM_API_KEY` and other secrets on the backend.
+
+---
+
 ## Optional Structured LLM Analysis
 
 ModelWatch can request a JSON-schema-constrained explanation from an OpenAI-compatible chat completions endpoint.

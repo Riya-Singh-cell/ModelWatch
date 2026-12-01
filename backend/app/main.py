@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import get_db, initialize_database
@@ -10,7 +12,12 @@ from app.models.models import MonitoredModel, MonitoringRun, Alert
 initialize_database()
 
 app = FastAPI(title="ModelWatch API", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_credentials=True,
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(models_router, prefix="/api")
 app.include_router(monitoring_router, prefix="/api")

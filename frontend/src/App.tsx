@@ -6,7 +6,7 @@ import {
 } from 'recharts'
 import './App.css'
 
-const api = axios.create({ baseURL: '/api' })
+const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || '/api' })
 type DatasetType = 'reference' | 'production'
 type Model = {
   id: number
