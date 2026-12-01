@@ -1,8 +1,13 @@
+import os
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parents[1] / "modelwatch.db"
+DB_PATH = Path(os.getenv(
+    "MODELWATCH_DB_PATH",
+    str(Path(__file__).resolve().parents[1] / "modelwatch.db"),
+)).resolve()
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

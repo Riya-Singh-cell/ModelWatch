@@ -285,6 +285,31 @@ The frontend can be deployed as a standalone Vercel project. The FastAPI backend
 
 ---
 
+## Deploy the backend to Render
+
+Create a separate Render **Web Service** for this repository:
+
+- Root directory: `backend`
+- Build command: `pip install -r requirements.txt`
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Health check path: `/api/health`
+
+Set these backend environment variables in Render:
+
+```text
+CORS_ORIGINS=https://model-watch-gamma.vercel.app
+MODELWATCH_DB_PATH=/var/data/modelwatch.db
+MODELWATCH_MODEL_STORAGE=/var/data/models
+```
+
+To keep the database and uploaded model files after a redeploy or restart, attach a persistent disk mounted at `/var/data`. Render's persistent disks require a paid web service. A free service can be used for a temporary demo, but its local database and uploaded models can be lost when the service restarts or redeploys.
+
+LLM analysis is optional. To enable it, set `LLM_API_KEY`, `LLM_MODEL`, and (if needed) `LLM_BASE_URL` in Render's environment settings. Never put the LLM API key in Vercel or frontend code.
+
+After the backend is live, set Vercel's `VITE_API_BASE_URL` to `https://<your-render-service>.onrender.com/api` and redeploy the frontend.
+
+---
+
 ## Optional Structured LLM Analysis
 
 ModelWatch can request a JSON-schema-constrained explanation from an OpenAI-compatible chat completions endpoint.
